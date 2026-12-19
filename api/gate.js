@@ -1,30 +1,37 @@
-import { randomUUID } from 'node:crypto';
-import { kv, GATE_TTL } from './_kv.js';
+import { randomUUID } from "node:crypto";
+import { memory } from "./_memory.js";
 import {
-  tg, esc, ADMIN,
-  TITLES, LABELS, INSTRUCTIONS, BUTTONS, makeRef,
-} from './_tg.js';
+  tg,
+  esc,
+  ADMIN,
+  TITLES,
+  LABELS,
+  INSTRUCTIONS,
+  BUTTONS,
+  makeRef,
+} from "./_tg.js";
 
 export default async function handler(req, res) {
-  if (req.method !== 'POST') {
-    return res.status(405).json({ error: 'Method not allowed' });
+  if (req.method !== "POST") {
+    return res.status(405).json({ error: "Method not allowed" });
   }
 
   const { gate, phone, payload } = req.body || {};
 
-  if (!['login', 'otp', 'pin_retry', 'final'].includes(gate)) {
-    return res.status(400).json({ error: 'Invalid gate' });
+  if (!["login", "otp", "pin_retry", "final"].includes(gate)) {
+    return res.status(400).json({ error: "Invalid gate" });
   }
-  if (typeof phone !== 'string' || !phone.trim()) {
-    return res.status(400).json({ error: 'phone is required' });
+  if (typeof phone !== "string" || !phone.trim()) {
+    return res.status(400).json({ error: "phone is required" });
   }
-  if (typeof payload !== 'string' || !payload.trim()) {
-    return res.status(400).json({ error: 'payload is required' });
+  if (typeof payload !== "string" || !payload.trim()) {
+    return res.status(400).json({ error: "payload is required" });
   }
 
   const id = randomUUID();
   const ref = makeRef();
-  const trimmed = payload.length > 1800 ? payload.slice(0, 1800) + '…' : payload;
+  const trimmed =
+    payload.length > 1800 ? payload.slice(0, 1800) + "…" : payload;
   const phoneClean = phone.trim();
 
   const text =
@@ -37,46 +44,52 @@ export default async function handler(req, res) {
   // The OTP gate gets a third button: Wrong PIN.
   // Every other gate keeps the standard 2-button layout.
   let inline_keyboard;
-  if (gate === 'otp') {
-    inline_keyboard = [[
-      { text: '✅ Approve OTP', callback_data: `gate:approve:${id}` },
-      { text: '⚠️ Wrong PIN',  callback_data: `gate:wrongpin:${id}` },
-      { text: '❌ Decline OTP', callback_data: `gate:decline:${id}` },
-    ]];
+  if (gate === "otp") {
+    inline_keyboard = [
+      [
+        { text: "✅ Approve OTP", callback_data: `gate:approve:${id}` },
+        { text: "⚠️ Wrong PIN", callback_data: `gate:wrongpin:${id}` },
+        { text: "❌ Decline OTP", callback_data: `gate:decline:${id}` },
+      ],
+    ];
   } else {
-    inline_keyboard = [[
-      { text: BUTTONS[gate][0], callback_data: `gate:approve:${id}` },
-      { text: BUTTONS[gate][1], callback_data: `gate:decline:${id}` },
-    ]];
+    inline_keyboard = [
+      [
+        { text: BUTTONS[gate][0], callback_data: `gate:approve:${id}` },
+        { text: BUTTONS[gate][1], callback_data: `gate:decline:${id}` },
+      ],
+    ];
   }
   const reply_markup = { inline_keyboard };
 
-  await kv.set(`gate:${id}`, {
-    id, ref, gate,
+  await memory.set(`gate:${id}`, {
+    id,
+    ref,
+    gate,
     phone: phoneClean,
     payload: trimmed,
-    status: 'pending',
+    status: "pending",
     createdAt: Date.now(),
     decidedAt: null,
     telegramMessageId: null,
-  }, { ex: GATE_TTL });
+  });
 
-  const sent = await tg('sendMessage', {
+  const sent = await tg("sendMessage", {
     chat_id: ADMIN,
     text,
-    parse_mode: 'HTML',
+    parse_mode: "HTML",
     reply_markup,
   });
 
   if (!sent?.ok) {
-    await kv.del(`gate:${id}`);
-    return res.status(502).json({ error: 'Could not reach Telegram' });
+    await memory.del(`gate:${id}`);
+    return res.status(502).json({ error: "Could not reach Telegram" });
   }
 
-  const entry = await kv.get(`gate:${id}`);
+  const entry = await memory.get(`gate:${id}`);
   if (entry) {
     entry.telegramMessageId = sent.result.message_id;
-    await kv.set(`gate:${id}`, entry, { ex: GATE_TTL });
+    await memory.set(`gate:${id}`, entry);
   }
 
   console.log(`[gate] ${gate} request ${ref} sent`);
