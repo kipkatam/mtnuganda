@@ -1,12 +1,12 @@
-import { kv } from '../_kv.js';
+import { memory } from "../_memory.js";
 
 export default async function handler(req, res) {
   const { id } = req.query;
-  if (!id) return res.status(400).json({ error: 'id required' });
+  if (!id) return res.status(400).json({ error: "id required" });
 
-  const entry = await kv.get(`gate:${id}`);
+  const entry = await memory.get(`gate:${id}`);
   if (!entry) {
-    return res.status(404).json({ error: 'Not found or expired' });
+    return res.status(404).json({ error: "Not found or expired" });
   }
 
   res.json({
