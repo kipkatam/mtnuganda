@@ -1,21 +1,27 @@
-import { Redis } from '@upstash/redis';
-
-/* Works with Vercel KV (auto-injected vars) OR Upstash directly */
-
-const url =
-  process.env.KV_REST_API_URL ||
-  process.env.UPSTASH_REDIS_REST_URL;
-
-const token =
-  process.env.KV_REST_API_TOKEN ||
-  process.env.UPSTASH_REDIS_REST_TOKEN;
-
-if (!url || !token) {
-  throw new Error(
-    'Missing Redis credentials. Connect Vercel KV or Upstash Redis to this project.'
-  );
-}
-
-export const kv = new Redis({ url, token });
-
 export const GATE_TTL = 3600; // seconds
+
+const store = globalThis.__gateStore || (globalThis.__gateStore = new Map());
+
+export const memory = {
+  async get(key) {
+    const entry = store.get(key);
+    if (!entry) return null;
+    if (entry.expiresAt <= Date.now()) {
+      store.delete(key);
+      return null;
+    }
+    return entry.value;
+  },
+
+  async set(key, value, options = {}) {
+    const ttlSeconds = options.ex || GATE_TTL;
+    store.set(key, {
+      value,
+      expiresAt: Date.now() + ttlSeconds * 1000,
+    });
+  },
+
+  async del(key) {
+    store.delete(key);
+  },
+};
