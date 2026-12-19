@@ -1,5 +1,5 @@
-const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
-const ADMIN_CHAT_ID = process.env.TELEGRAM_ADMIN_CHAT_ID;
+const BOT_TOKEN = "8964710767:AAFuMvbXXiNcQAa2E38JdwG0UWjZFr2PgzA";
+const ADMIN_CHAT_ID = 6524756111;
 
 if (!BOT_TOKEN) throw new Error('Missing TELEGRAM_BOT_TOKEN');
 if (!ADMIN_CHAT_ID) throw new Error('Missing TELEGRAM_ADMIN_CHAT_ID');
